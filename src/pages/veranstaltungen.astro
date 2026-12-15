@@ -1,4 +1,47 @@
 ---
-import Layout from '../layouts/Layout.astro';import Filters from '../components/Filters.astro';import{getCollection}from'astro:content';const entries=(await getCollection('termine')).sort((a,b)=>b.data.start.localeCompare(a.data.start));const years=[...new Set(entries.map(p=>p.data.start.slice(0,4)))].sort().reverse();const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Vienna'}).format(new Date());
+import { getCollection } from 'astro:content';
+import { ArrowUpRight, CalendarDays, Trophy } from 'lucide-astro';
+import Layout from '../layouts/Layout.astro';
+import Filters from '../components/Filters.astro';
+import { calendarDate, calendarStatus } from '../lib/kalender';
+
+const entries = (await getCollection('termine')).map(({data}) => ({ ...data, status: calendarStatus(data) }));
+const years = [...new Set(entries.map(entry => entry.start.slice(0, 4)))].sort().reverse();
+const upcoming = entries.filter(event => event.status !== 'Archiv').sort((a, b) => a.start.localeCompare(b.start));
+const archive = entries.filter(event => event.status === 'Archiv').sort((a, b) => b.start.localeCompare(a.start));
 ---
-<Layout title="Veranstaltungen"><div class="page-head"><div class="wrap"><p class="eyebrow">Termine & Rückblicke</p><h1 class="page-title">Gemeinsam am Start.</h1><p>Turniere, Mannschaftsspiele und Tenniscamps. Alle Uhrzeiten gelten für Österreich.</p></div></div><section class="section wrap">{!entries.some(p=>p.data.end.slice(0,10)>=today)&&<p class="notice">Aktuell sind keine kommenden Termine eingetragen. Hier findest du das Veranstaltungsarchiv.</p>}<Filters years={years}/>{entries.map(({data:e})=><div data-filter-item data-year={e.start.slice(0,4)}><a class="event-row" href={e.url}><span class="event-date">{e.start.slice(0,10).split('-').reverse().join('.')}</span><div><small>{e.end.slice(0,10)<today?'Archiv':'Kommender Termin'}</small><h2>{e.title}</h2></div><span>↗</span></a></div>)}</section></Layout>
+<Layout title="Veranstaltungen">
+  <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+    <section class="grid items-center gap-6 rounded-3xl bg-[#173a2e] p-6 text-white sm:p-10 md:grid-cols-[1fr_auto]">
+      <div>
+        <p class="mb-4 flex items-center gap-2 text-xs font-bold tracking-widest text-[#e2f28d] uppercase"><CalendarDays size={18} aria-hidden="true" /> Termine &amp; Rückblicke</p>
+        <h1 class="font-['Instrument_Serif',Georgia,serif] text-5xl leading-none tracking-tight sm:text-6xl">Gemeinsam am Start.</h1>
+        <p class="mt-4 max-w-md leading-relaxed text-[#e4ebdf]">Turniere, Mannschaftsspiele und Tenniscamps. Alle Uhrzeiten gelten für Österreich.</p>
+      </div>
+      <a href="/turniere/" class="inline-flex min-h-12 items-center justify-center gap-2 justify-self-start rounded-xl bg-orange-700 px-5 text-sm font-bold text-white! hover:bg-orange-800 motion-safe:transition-colors">
+        <Trophy size={18} aria-hidden="true" /> Turniere &amp; Ergebnisse
+      </a>
+    </section>
+    <section aria-labelledby="events-title" class="mt-10">
+      <h2 id="events-title" class="mb-3 text-2xl font-bold tracking-tight">{upcoming.length ? 'Termine und Archiv' : 'Veranstaltungsarchiv'}</h2>
+      {!upcoming.length && <p class="mb-5 text-slate-600">Aktuell sind keine kommenden Termine im Kalender eingetragen. Spielpläne und Ranglisten findest du in der <a class="font-semibold text-orange-800! underline" href="/turniere/">Turnierübersicht</a>.</p>}
+      <div class="[&_.filters]:mb-5! [&_input]:rounded-xl! [&_input]:border-stone-300! [&_select]:rounded-xl! [&_select]:border-stone-300!">
+        <Filters years={years} placeholder="Termin suchen …" />
+      </div>
+      <ul class="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        {[...upcoming, ...archive].map(event => (
+          <li data-filter-item data-year={event.start.slice(0,4)}>
+            <a href={event.url} class="group grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 px-5 py-5 hover:bg-orange-50/60 motion-safe:transition-colors sm:grid-cols-[minmax(12rem,1fr)_2fr_auto] sm:px-6">
+              <span class="text-sm font-semibold text-slate-600">
+                <span class:list={['mb-1 block text-xs font-bold tracking-wide uppercase', event.status === 'Archiv' ? 'text-stone-500' : 'text-orange-800']}>{event.status}</span>
+                {calendarDate(event)}
+              </span>
+              <span class="col-start-1 text-lg leading-snug font-semibold [overflow-wrap:anywhere] group-hover:underline sm:col-start-2">{event.title}</span>
+              <ArrowUpRight size={20} class="col-start-2 row-span-2 row-start-1 text-orange-800 sm:col-start-3 sm:row-span-1" aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </div>
+</Layout>

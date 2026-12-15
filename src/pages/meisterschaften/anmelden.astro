@@ -1,37 +1,81 @@
 ---
-import { championshipButton } from '../../scripts/meisterschaft-buttons.ts';
+import { Mail, LockKeyhole, LogOut, ArrowRight, CircleCheck, Eye, EyeOff } from 'lucide-astro';
+import { championshipButton as button } from '../../scripts/meisterschaft-buttons.ts';
 import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
+import { site } from '../../config';
+
+const card = 'min-w-0 rounded-2xl border border-[#deded3] bg-white p-5 sm:p-8';
+const field = 'rounded-xl border-stone-300! font-normal! focus:outline-offset-2';
+const icon = 'grid size-11 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-800';
 ---
-<ChampionshipLayout title="Anmelden">
-    <div class="max-w-lg rounded-xl border border-[#d9dbd0] bg-white p-5 sm:p-8">
-      <form id="password-form" method="post" class="mt-5 border-b border-[#d9dbd0] pb-5" aria-label="Admin-Anmeldung">
-        <h2 class="mb-3 text-lg font-semibold">Admin-Anmeldung</h2>
-        <label>E-Mail-Adresse<input type="email" name="email" required autocomplete="username" maxlength="254" /></label>
-        <label>Passwort<input type="password" name="password" required autocomplete="current-password" maxlength="128" /></label>
-        <button class={championshipButton.primary}>Mit Passwort anmelden</button>
+<ChampionshipLayout title="Vereinslogin">
+  <p id="login-status" role="status" class="mb-5 rounded-xl bg-[#e8ecdf] p-4 text-sm font-medium empty:hidden">Vereinszugang wird geprüft …</p>
+  <div id="login-options" hidden class="grid gap-5 md:grid-cols-2">
+    <section class:list={[card, 'flex flex-col']}>
+      <div class="flex items-center gap-3"><span class={icon}><Mail size={22} aria-hidden="true" /></span>
+        <h2 class="text-xl font-bold tracking-tight">Für Mitglieder</h2>
+      </div>
+      <p id="mail-help" class="mt-5 mb-3.5 leading-relaxed text-slate-600">Mit deiner freigeschalteten E-Mail-Adresse erhältst du einen einmaligen Anmeldelink. Damit kommst du direkt zu deinen Spielen.</p>
+      <form method="post" id="email-form" aria-label="Mitglieder-Anmeldung">
+        <label>E-Mail-Adresse<input type="email" name="email" class={field} required autocomplete="email" maxlength="254" /></label>
+        <button class:list={[button.primary, 'w-full gap-2']}>Anmeldelink anfordern <ArrowRight size={17} aria-hidden="true" /></button>
+        <p role="status" class="mt-3 text-sm font-semibold text-[#173a2e] empty:hidden"></p>
       </form>
-      <p class="my-4">Vereinsmitglieder mit Einladung erhalten einen einmaligen Anmeldelink per E-Mail.</p>
-      <form id="email-form">
-        <label>E-Mail-Adresse<input type="email" name="email" required autocomplete="email" maxlength="254" /></label>
-        <button class={championshipButton.primary}>Anmeldelink anfordern</button>
-      </form>
-      <button id="verify" hidden class={championshipButton.primary}>Anmeldung bestätigen</button>
-      <p id="login-status" role="status" class="my-4 text-sm"></p>
-      <button id="logout" class={championshipButton.secondary}>Abmelden</button>
+      <p id="mail-unavailable" hidden class="rounded-xl bg-orange-50 p-4 text-sm leading-relaxed text-orange-950">Die Anmeldung per E-Mail ist derzeit nicht verfügbar. Bitte wende dich an den Verein.</p>
+      <p class="mt-auto flex flex-wrap gap-x-1 pt-6 text-sm text-slate-600">Noch keine Einladung?
+        <a href={'mailto:' + site.email + '?subject=Vereinszugang%20anfragen'} class="font-bold text-orange-800! underline underline-offset-4">Zugang anfragen</a>
+      </p>
+    </section>
+    <form id="password-form" method="post" class={card} aria-label="Admin-Anmeldung">
+      <div class="mb-5 flex items-center gap-3"><span class={icon}><LockKeyhole size={22} aria-hidden="true" /></span>
+        <h2 class="text-xl font-bold tracking-tight">Admin-Anmeldung</h2>
+      </div>
+      <label>E-Mail-Adresse<input type="email" name="email" class={field} required autocomplete="username" maxlength="254" /></label>
+      <div class="relative">
+        <label>Passwort<input id="admin-password" type="password" name="password" class:list={[field, 'pr-14!']} required autocomplete="current-password" maxlength="128" /></label>
+        <button type="button" id="toggle-password" aria-controls="admin-password" aria-pressed="false" aria-label="Passwort anzeigen"
+          class="group absolute right-0 bottom-0 flex size-12 items-center justify-center rounded-xl text-slate-600 hover:text-orange-800">
+          <Eye size={19} aria-hidden="true" class="group-aria-pressed:hidden" /><EyeOff size={19} aria-hidden="true" class="hidden group-aria-pressed:block" />
+        </button>
+      </div>
+      <button type="submit" class:list={[button.primary, 'w-full gap-2']}>Mit Passwort anmelden <ArrowRight size={17} aria-hidden="true" /></button>
+      <p role="alert" class="mt-3 text-sm font-semibold text-red-800 empty:hidden"></p>
+    </form>
+  </div>
+  <div id="confirm-link" class:list={[card, 'max-w-xl']} hidden>
+    <h2 class="mb-2 text-xl font-bold">Anmeldelink erhalten</h2>
+    <p class="mb-5 text-slate-600">Bestätige die Anmeldung auf diesem Gerät.</p>
+    <button id="verify" class={button.primary}>Anmeldung bestätigen</button>
+    <a class="ml-3 inline-flex min-h-11 items-center text-sm font-semibold underline" href="/meisterschaften/anmelden/" data-astro-reload>Zurück zum Login</a>
+  </div>
+  <section id="account" hidden class:list={[card, 'max-w-2xl']}>
+    <h2 class="flex items-center gap-2 text-xl font-bold"><CircleCheck size={23} class="text-emerald-800" aria-hidden="true" /><span id="account-role"></span></h2>
+    <p id="profile-status" class="mt-4 leading-relaxed text-slate-600"></p>
+    <p class="mt-2 text-sm"><a class="font-semibold underline" href="/kontakt/">Fragen zum Spielerprofil?</a></p>
+    <div class="mt-6 flex flex-wrap gap-3">
+      <a id="account-continue" class:list={[button.primary, 'gap-2']} href="/meisterschaften/meine-spiele/"><span>Meine Spiele</span><ArrowRight size={17} aria-hidden="true" /></a>
+      <button id="logout" class:list={[button.secondary, 'gap-2']}><LogOut size={17} aria-hidden="true" /> Abmelden</button>
     </div>
+  </section>
+  <a id="login-retry" hidden class={button.secondary} href="/meisterschaften/anmelden/" data-astro-reload>Erneut versuchen</a>
+  <noscript>Bitte aktiviere JavaScript für den Vereinslogin.</noscript>
 </ChampionshipLayout>
 
 <script>
+  import { championshipSession } from '../../scripts/meisterschaft-session.ts';
 
-  function initializeLogin() {
+  async function initializeLogin() {
     const root = document.querySelector<HTMLElement>('[data-championship-page]');
     if (!root?.querySelector('#email-form')) return;
     const page = root;
-    const form = page.querySelector<HTMLFormElement>('#email-form')!;
-    const passwordForm = page.querySelector<HTMLFormElement>('#password-form')!;
-    const verify = page.querySelector<HTMLButtonElement>('#verify')!;
-    const logout = page.querySelector<HTMLButtonElement>('#logout')!;
-    const status = page.querySelector('#login-status')!;
+    const find = <T extends HTMLElement = HTMLElement>(selector: string) => page.querySelector<T>(selector)!;
+    const form = find<HTMLFormElement>('#email-form');
+    const passwordForm = find<HTMLFormElement>('#password-form');
+    const verify = find<HTMLButtonElement>('#verify');
+    const logout = find<HTMLButtonElement>('#logout');
+    const status = find('#login-status');
+    const emailStatus = find('#email-form [role=status]');
+    const passwordStatus = find('#password-form [role=alert]');
     const token = location.hash.slice(1);
     const params = new URLSearchParams(location.search);
     const target = params.get('meisterschaft');
@@ -45,40 +89,82 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
       } catch { /* Storage may be disabled in the browser. */ }
       return site ? `/platzbuchung/?standort=${site}` : null;
     }
-    if (token) history.replaceState(null, '', location.pathname);
-    if (/^[a-f0-9]{64}$/.test(token)) { verify.hidden = false; form.hidden = true; passwordForm.hidden = true; }
-    async function send(action: string, body: object, button: HTMLButtonElement) {
-      button.disabled = true;
+    if (token) history.replaceState(history.state, '', location.pathname + location.search);
+    const validToken = /^[a-f0-9]{64}$/.test(token);
+    const adminDestination = target && /^[a-zA-Z0-9_-]{1,80}$/.test(target)
+      ? '/meisterschaften/admin/?id=' + encodeURIComponent(target) : '/meisterschaften/admin/';
+    try {
+      const session = await championshipSession();
+      if (!page.isConnected) return;
       status.textContent = '';
+      if (validToken && session.emailLogin !== false) {
+        find('#confirm-link').hidden = false;
+      } else if (session.role) {
+        find('#title').textContent = 'Vereinskonto';
+        find('#account').hidden = false;
+        find('#account-role').textContent = session.role === 'admin' ? 'Als Admin angemeldet' : 'Als Mitglied angemeldet';
+        find('#profile-status').textContent = session.linked ? 'Dein Spielerprofil ist verknüpft. Unter „Meine Spiele“ findest du deine Begegnungen.' :
+          'Dein Konto ist noch keinem Spielerprofil zugeordnet. Die Turnierleitung kann die Verknüpfung für dich herstellen.';
+        if (bookingTarget || session.role === 'admin') {
+          find<HTMLAnchorElement>('#account-continue').href = bookingDestination() ?? adminDestination;
+          find('#account-continue span').textContent = bookingTarget ? 'Zur Platzbuchung' : 'Zur Verwaltung';
+        }
+      } else if (session.login === false) {
+        status.textContent = 'Die Anmeldung ist unter dieser Adresse derzeit nicht verfügbar.';
+        find('#login-retry').hidden = false;
+        return;
+      } else {
+        find('#login-options').hidden = false;
+        form.hidden = session.emailLogin === false;
+        find('#mail-help').hidden = form.hidden;
+        find('#mail-unavailable').hidden = !form.hidden;
+        if (token && !validToken) status.textContent = 'Der Anmeldelink ist ungültig. Bitte fordere einen neuen Link an.';
+      }
+    } catch {
+      status.textContent = 'Deine Anmeldung konnte nicht geprüft werden. Bitte versuche es erneut.';
+      find('#login-retry').hidden = false;
+      return;
+    }
+    const toggle = find<HTMLButtonElement>('#toggle-password');
+    toggle.onclick = () => {
+      const input = find<HTMLInputElement>('#admin-password');
+      input.type = input.type === 'password' ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(input.type === 'text'));
+    };
+    async function send(action: string, body: object, button: HTMLButtonElement, feedback = status) {
+      button.disabled = true;
+      feedback.textContent = 'Bitte warten …';
       try {
-        const response = await fetch(`/api/meisterschaft-login/${action}`, { method: 'POST',
+        const response = await fetch('/api/meisterschaft-login/' + action, { method: 'POST',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error ?? 'Anmeldung fehlgeschlagen.');
-        return true;
-      } catch (error) { status.textContent = error instanceof Error ? error.message : 'Anmeldung fehlgeschlagen.'; return false; }
-      finally { button.disabled = false; }
+        feedback.textContent = '';
+        return page.isConnected;
+      } catch (error) {
+        feedback.textContent = error instanceof Error ? error.message : 'Anmeldung fehlgeschlagen.';
+        return false;
+      } finally { button.disabled = false; }
     }
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (await send('link', { email: new FormData(form).get('email') }, form.querySelector('button')!)) {
+      if (await send('link', { email: new FormData(form).get('email') }, form.querySelector('button')!, emailStatus)) {
         try {
           if (bookingTarget) localStorage.setItem('tv-booking-return', bookingTarget);
           else localStorage.removeItem('tv-booking-return');
         } catch { /* The email still allows sign-in without browser storage. */ }
-        status.textContent = 'Wenn deine Adresse freigeschaltet ist, erhältst du eine E-Mail.';
+        emailStatus.textContent = 'Wenn deine Adresse freigeschaltet ist, erhältst du eine E-Mail.';
       }
     });
     passwordForm.addEventListener('submit', async event => {
       event.preventDefault();
-      if (await send('passwort', Object.fromEntries(new FormData(passwordForm)), passwordForm.querySelector('button')!)) {
+      if (await send('passwort', Object.fromEntries(new FormData(passwordForm)), find('#password-form [type=submit]'), passwordStatus)) {
         passwordForm.reset();
-        location.href = bookingDestination() ?? (target && /^[a-zA-Z0-9_-]{1,80}$/.test(target)
-          ? `/meisterschaften/admin/?id=${encodeURIComponent(target)}` : '/meisterschaften/admin/');
+        location.replace(bookingDestination() ?? adminDestination);
       }
     });
-    verify.onclick = async () => { if (await send('bestaetigen', { token }, verify)) location.href = bookingDestination(true) ?? '/meisterschaften/meine-spiele/'; };
-    logout.onclick = async () => { if (await send('abmelden', {}, logout)) location.href = '/meisterschaften/'; };
+    verify.onclick = async () => { if (await send('bestaetigen', { token }, verify)) location.replace(bookingDestination(true) ?? '/meisterschaften/meine-spiele/'); };
+    logout.onclick = async () => { if (await send('abmelden', {}, logout)) location.replace('/turniere/'); };
   }
   document.addEventListener('astro:page-load', initializeLogin);
 </script>

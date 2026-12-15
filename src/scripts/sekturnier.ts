@@ -20,6 +20,7 @@ function initializeSekt() {
   if (!root) return;
   const page = root;
   const id = new URLSearchParams(location.search).get('id');
+  if (!id) return;
   const publicView = new URLSearchParams(location.search).has('ansicht');
   const controller = new AbortController();
   let disposed = false;
@@ -35,6 +36,7 @@ function initializeSekt() {
   const detail = select('#sekt-detail');
   const panel = select('#sekt-admin');
   const roundSelect = select<HTMLSelectElement>('#sekt-round-select');
+  let displayedRound = '';
   const draw = select<HTMLFormElement>('#sekt-draw');
   const settings = select<HTMLFormElement>('#sekt-settings');
   const field = <T extends HTMLInputElement | HTMLSelectElement>(form: HTMLFormElement, name: string) => form.elements.namedItem(name) as T;
@@ -124,6 +126,7 @@ function initializeSekt() {
     select('#sekt-refresh').textContent = 'Automatisch aktualisiert · ' + new Date().toLocaleTimeString('de-AT');
   }
   function renderMatches(data: Data) {
+    displayedRound = roundSelect.value;
     const round = data.rounds.find(row => row.id === roundSelect.value);
     const games = data.matches.filter(match => match.round_id === round?.id);
     select('#sekt-round-note').textContent = round
@@ -264,7 +267,7 @@ function initializeSekt() {
     const data = await api<Data>(`/${encodeURIComponent(id)}`);
     if (disposed) return;
     if (state && data.event.version < state.event.version) return;
-    const changed = data.event.version !== state?.event.version;
+    const changed = data.event.version !== state?.event.version || data.canManage !== state?.canManage;
     if (admin && !data.canManage) { admin = false; dirty = false; }
     state = data;
     detail.hidden = false;
@@ -275,8 +278,9 @@ function initializeSekt() {
     share.href = `/meisterschaften/sekturnier/?id=${encodeURIComponent(id)}&ansicht=oeffentlich`;
     share.hidden = admin && (!data.event.published || data.event.status === 'draft' || Boolean(data.event.deleted_at));
     renderStandings(data);
-    if (force || !dirty) {
-      const selected = roundSelect.value;
+    if (force || (changed && !dirty)) {
+      const requested = new URLSearchParams(location.search).get('runde');
+      const selected = roundSelect.value || (!displayedRound && data.rounds.find(round => String(round.number) === requested)?.id) || '';
       roundSelect.replaceChildren(...data.rounds.map(round => new Option(`Runde ${round.number}`, round.id)));
       roundSelect.value = data.rounds.some(round => round.id === selected) ? selected : data.rounds.at(-1)?.id ?? '';
       renderMatches(data);
@@ -285,7 +289,10 @@ function initializeSekt() {
     if (admin && select<HTMLDetailsElement>('#sekt-history-panel').open) await history();
   }
   roundSelect.onchange = () => {
-    if (dirty && !confirm('Nicht gespeicherte Eingaben verwerfen und die Runde wechseln?')) return;
+    if (dirty && !confirm('Nicht gespeicherte Eingaben verwerfen und die Runde wechseln?')) {
+      roundSelect.value = displayedRound;
+      return;
+    }
     dirty = false;
     if (state) { renderMatches(state); renderAdmin(state); }
   };
@@ -345,29 +352,15 @@ function initializeSekt() {
   panel.prepend(reload);
   async function start() {
     try {
-      admin = !publicView && await championshipRole() === 'admin';
-      if (!id) {
-        const events = await api<SektEvent[]>();
-        select('#sekt-list').replaceChildren(...events.map(event => {
-          const link = node('a', '', 'block rounded-2xl border border-stone-200 bg-white p-5 no-underline transition-colors hover:border-orange-700');
-          link.href = `?id=${encodeURIComponent(event.id)}`;
-          link.append(node('h2', event.title, 'text-xl font-bold text-[#173a2e]'),
-            node('p', `${event.starts_on.split('-').reverse().join('.')} · ${event.deleted_at ? 'Gelöscht' : { draft: 'Entwurf', active: 'Laufend', finished: 'Abgeschlossen' }[event.status]}`, 'mt-2 text-sm text-slate-600'));
-          return link;
-        }));
-        message.textContent = events.length ? '' : 'Derzeit sind keine Sekturniere veröffentlicht.';
-        if (admin) {
-          const link = node('a', 'Sekturnier anlegen', button.primary);
-          link.href = '/meisterschaften/admin/?typ=sekt'; message.append(link);
-        }
-        return;
-      }
+      message.textContent = 'Turnierdaten werden geladen …';
+      admin = !publicView && await championshipRole().catch(() => null) === 'admin';
       if (admin) {
         const response = await fetch('/api/meisterschaft-konten', { signal: controller.signal });
         if (!response.ok) throw new Error('Teilnehmerkontakte konnten nicht geladen werden.');
         contacts = (await response.json()).players;
       }
       await refresh(true);
+      if (location.hash === '#sekt-round-title' && !disposed) select('#sekt-round-title').scrollIntoView();
       message.textContent = '';
       async function poll() {
         if (disposed) return;

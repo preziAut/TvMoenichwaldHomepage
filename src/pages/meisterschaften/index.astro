@@ -1,10 +1,11 @@
 ---
 import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
+import TournamentList from '../../components/TournamentList.astro';
 ---
 
-<ChampionshipLayout title="Einzelmeisterschaften" overview>
-    <p id="status" class="mt-5 text-sm" role="status">Meisterschaften werden geladen …</p>
-    <ul id="events" class="mt-6 grid gap-3 sm:grid-cols-2"></ul>
+<ChampionshipLayout title="Einzelmeisterschaften">
+    <TournamentList format="single" />
+    <p id="status" class="text-sm font-semibold text-orange-800" role="status"></p>
     <section id="detail" hidden class="mt-8 space-y-7" aria-label="Meisterschaft im Detail"></section>
 </ChampionshipLayout>
 
@@ -12,10 +13,9 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
   import { renderBracket } from '../../scripts/meisterschaft-bracket.ts';
   function initializeChampionships() {
     const root = document.querySelector<HTMLElement>('[data-championship-page]');
-    if (!root?.querySelector('#events')) return;
+    if (!root?.querySelector('#detail')) return;
     const page = root;
     const status = page.querySelector<HTMLElement>('#status')!;
-    const events = page.querySelector<HTMLElement>('#events')!;
     const detail = page.querySelector<HTMLElement>('#detail')!;
     const phases: Record<string, string> = { groups_active: 'Vorrunde', groups_closed: 'Vorrunde abgeschlossen',
       phase_prepared: 'Folgephase vorbereitet', phase_active: 'Folgephase', finished: 'Abgeschlossen', archived: 'Archiv' };
@@ -34,18 +34,8 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
 
     async function render() {
       const id = new URLSearchParams(location.search).get('id');
-      if (!id) {
-        const list: { id: string; title: string; season: number; status: string }[] = await load('/api/meisterschaften');
-        status.textContent = list.length ? '' : 'Derzeit sind keine Meisterschaften veröffentlicht.';
-        for (const event of list) {
-          const item = make('li', '', 'rounded-xl border border-[#d9dbd0] bg-white p-5');
-          const link = make('a', event.title, 'block text-xl font-semibold underline-offset-4 hover:underline');
-          link.href = `?id=${encodeURIComponent(event.id)}`;
-          item.append(link, make('p', `${event.season} · ${phases[event.status] ?? 'Entwurf'}`, 'mt-2 text-sm text-[#4c5d52]'));
-          events.append(item);
-        }
-        return;
-      }
+      if (!id) return;
+      status.textContent = 'Meisterschaft wird geladen …';
       type Row = { name: string; rank: number; tied: boolean; wins: number; losses: number;
         setsFor: number; setsAgainst: number; gamesFor: number; gamesAgainst: number };
       type Group = { phase: number; position: number; name: string; rows: Row[] };

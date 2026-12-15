@@ -13,10 +13,13 @@ export type SektRow = { player_id: string; name: string; games: number; appearan
 const text = (value: unknown, length: number) =>
   typeof value === 'string' && value.trim().length <= length ? value.trim() : '';
 
-export async function listSektEvents(db: SektDatabase, admin: boolean) {
-  return (await db.prepare(`SELECT id,title,starts_on,status${admin ? ',version,published,deleted_at' : ''}
-    FROM sekt_events WHERE ${admin ? '1=1' : "published=1 AND deleted_at IS NULL AND status<>'draft'"}
-    ORDER BY starts_on DESC,created_at DESC LIMIT 100`).bind().all()).results;
+export async function listSektEvents(db: SektDatabase, admin: boolean, playerId: string | null = null) {
+  return (await db.prepare(`SELECT id,title,starts_on,status${admin ? ',version,published,deleted_at' : ''},
+    (SELECT COUNT(*) FROM sekt_entries WHERE event_id=e.id) AS entrants,
+    EXISTS(SELECT 1 FROM sekt_entries WHERE event_id=e.id AND player_id=?) AS participating,
+    (SELECT MAX(number) FROM sekt_rounds WHERE event_id=e.id) AS current_round
+    FROM sekt_events e WHERE ${admin ? '1=1' : "published=1 AND deleted_at IS NULL AND status<>'draft'"}
+    ORDER BY starts_on DESC,created_at DESC LIMIT 100`).bind(playerId).all()).results;
 }
 
 export async function readSektEvent(db: SektDatabase, id: string, admin: boolean) {

@@ -1,71 +1,34 @@
 ---
-import { UserRound, Swords, Settings2, ArrowUpRight, Wine } from 'lucide-astro';
+import { UserRound, Swords, Settings2, Trophy, Wine } from 'lucide-astro';
 
 const path = Astro.url.pathname.replace(/\/$/, '');
 const links = [
-  { id: 'championship-login', href: '/meisterschaften/anmelden/', label: 'Vereinslogin · Anmelden', Icon: UserRound, access: 'public' },
-  { id: 'championship-games', href: '/meisterschaften/meine-spiele/', label: 'Meine Spiele', Icon: Swords, access: 'member' },
+  { id: 'championship-single', href: '/meisterschaften/', label: 'Einzel', Icon: Trophy, access: 'public' },
   { id: 'championship-sekt', href: '/meisterschaften/sekturnier/', label: 'Sekturniere', Icon: Wine, access: 'public' },
+  { id: 'championship-login', href: '/meisterschaften/anmelden/', label: 'Vereinslogin', Icon: UserRound, access: 'public' },
+  { id: 'championship-games', href: '/meisterschaften/meine-spiele/', label: 'Meine Spiele', Icon: Swords, access: 'member' },
   { id: 'championship-admin', href: '/meisterschaften/admin/', label: 'Verwaltung', Icon: Settings2, access: 'admin' },
 ];
 ---
-<nav transition:name="championship-navigation" transition:animate="none" aria-label="Meisterschaftsbereich" class="static! my-7 flex! flex-col items-stretch! gap-3! bg-transparent! p-0! shadow-none! sm:flex-row sm:flex-wrap">
+<nav transition:name="championship-navigation" transition:animate="none" aria-label="Meisterschaftsbereich" class="static! mt-2 mb-7 flex! items-stretch! gap-1! rounded-2xl border border-[#deded3] bg-white! p-1! shadow-none! sm:mb-10 sm:p-1.5!">
   {links.map(({ id, href, label, Icon, access }) => {
     const selected = path === href.replace(/\/$/, '');
     return (
       <a id={id} href={href} hidden={access !== 'public'} data-championship-access={access}
         aria-current={selected ? 'page' : undefined}
         class:list={[
-          'group flex min-h-24 min-w-0 flex-1 items-center gap-4 rounded-2xl border p-5 no-underline! motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-700 sm:min-w-56',
+          'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl text-center text-[10px] leading-tight font-semibold motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 min-[415px]:text-[11px] min-[480px]:text-xs sm:text-sm lg:min-h-14 lg:flex-row lg:gap-2.5',
           selected
-            ? 'border-orange-700 bg-orange-700 text-white! hover:bg-orange-800'
-            : 'border-stone-200 bg-white text-slate-900! hover:border-orange-700 hover:bg-orange-50',
+            ? 'bg-orange-700 text-white! hover:bg-orange-800'
+            : 'text-[#173a2e]! hover:bg-orange-50 hover:text-orange-800!',
         ]}>
-        <span class:list={['flex size-12 shrink-0 items-center justify-center rounded-xl',
-          selected ? 'bg-white/20 text-white' : 'bg-orange-50 text-orange-800']}>
-          <Icon size={25} aria-hidden="true" />
-        </span>
-        <span data-navigation-label class="font-bold">{label}</span>
-        <ArrowUpRight size={20} class:list={['ml-auto shrink-0', selected ? 'text-white' : 'text-orange-800']} aria-hidden="true" />
+        <Icon size={21} aria-hidden="true" />
+        <span data-navigation-label class="max-w-full [overflow-wrap:anywhere]">{id === 'championship-login' ? <><span class="max-sm:sr-only">Vereins</span><span class="max-sm:inline-block max-sm:first-letter:uppercase" data-login-label>login</span></> : label}</span>
       </a>
     );
   })}
 </nav>
 
 <script>
-  import { championshipRole } from '../scripts/meisterschaft-session.ts';
-
-  function applyRole(target: Document, role: 'admin' | 'member' | null, url: URL) {
-    const links = target.querySelectorAll<HTMLAnchorElement>('[data-championship-access]');
-    const signedIn = role === 'member' || role === 'admin';
-    for (const link of links) {
-      const access = link.dataset.championshipAccess;
-      link.hidden = access === 'admin' ? role !== 'admin' : access === 'member' ? !signedIn : false;
-      if (link.id === 'championship-login') link.querySelector('[data-navigation-label]')!.textContent =
-        signedIn ? 'Vereinskonto' : 'Vereinslogin · Anmelden';
-      if (access === 'admin') {
-        const id = url.searchParams.get('id');
-        link.href = '/meisterschaften/admin/' + (id ? `?id=${encodeURIComponent(id)}` : '');
-      }
-    }
-  }
-
-  async function refreshChampionshipNavigation() {
-    try {
-      applyRole(document, await championshipRole(), new URL(location.href));
-    } catch { applyRole(document, null, new URL(location.href)); }
-  }
-  document.addEventListener('astro:before-preparation', event => {
-    const originalLoader = event.loader;
-    event.loader = async () => {
-      const [, role] = await Promise.all([originalLoader(), championshipRole(true).catch(() => null)]);
-      applyRole(event.newDocument, role, event.to);
-    };
-  });
-  document.addEventListener('astro:page-load', refreshChampionshipNavigation);
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) {
-      void championshipRole(true).catch(() => null).then(role => applyRole(document, role, new URL(location.href)));
-    }
-  });
+  import '../scripts/meisterschaft-navigation.ts';
 </script>

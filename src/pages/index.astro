@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight } from 'lucide-astro';
+import { ArrowUpRight, Trophy } from 'lucide-astro';
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import Hero from '../components/sections/Hero.astro';
@@ -32,7 +32,10 @@ const linkStyle = 'inline-flex min-h-11 items-center gap-2 text-sm font-bold und
             {events.map(({data}) => <li><a class="flex items-baseline gap-3 rounded-lg border border-[#d9dbd0] px-3 py-2 hover:bg-[#eeeadf]" href={data.url}><time class="shrink-0 text-xs font-bold" datetime={data.start.slice(0,10)}>{data.start.slice(0,10).split('-').reverse().join('.')}</time><span>{data.title}</span></a></li>)}
           </ul>
         ) : <p class="mb-4 max-w-sm leading-relaxed text-[#4c5d52]">Neue Termine werden im Vereinskalender veröffentlicht. Dort findest du auch vergangene Veranstaltungen.</p>}
-        <Button href="/veranstaltungen/" variant="secondary" class="border-[#173a2e]! bg-transparent! text-[#173a2e]! hover:bg-[#173a2e]! hover:text-white!">Kalender öffnen <ArrowUpRight size={16} aria-hidden="true" /></Button>
+        <div class="flex flex-wrap gap-3">
+          <Button href="/turniere/" tone="clay" class="text-white!"><Trophy size={17} aria-hidden="true" /> Turniere &amp; Ergebnisse</Button>
+          <Button href="/veranstaltungen/" variant="secondary" class="border-[#173a2e]! bg-transparent! text-[#173a2e]! hover:bg-[#173a2e]! hover:text-white!">Kalender öffnen <ArrowUpRight size={16} aria-hidden="true" /></Button>
+        </div>
       </div>
     </div>
   </SectionContainer>

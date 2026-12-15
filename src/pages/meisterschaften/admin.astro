@@ -4,7 +4,7 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
 ---
 <ChampionshipLayout title="Meisterschaften verwalten">
     <p id="admin-status" role="status" class="my-4 text-sm"></p>
-    <section id="admin-login" class="my-5 max-w-xl rounded-xl border border-[#d9dbd0] bg-white p-5" aria-labelledby="admin-login-title">
+    <section id="admin-login" hidden class="my-5 max-w-xl rounded-xl border border-[#d9dbd0] bg-white p-5" aria-labelledby="admin-login-title">
       <h2 id="admin-login-title" class="text-xl font-bold">Vereinslogin</h2>
       <p class="my-3">Melde dich mit einem Admin-Konto an, um Meisterschaften zu verwalten.</p>
       <a id="admin-login-link" class={championshipButton.primary} href="/meisterschaften/anmelden/">Als Admin anmelden</a>
@@ -93,6 +93,7 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
       </section>
       <form id="invite" class="rounded-xl border border-[#d9dbd0] bg-white p-4 sm:p-6">
         <h2 class="mb-4 text-xl font-bold">Vereinszugang einladen</h2>
+        <p id="invite-help" class="mb-4 text-sm leading-relaxed text-slate-600">Die Einladung gilt für den Vereinslogin. Füge die Person für die Teilnahme separat zum Turnier hinzu.</p>
         <label>E-Mail-Adresse<input name="email" type="email" required maxlength="254" /></label>
         <button class={championshipButton.primary}>Einladung senden</button>
       </form>
@@ -119,7 +120,7 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
   import { championshipButton } from '../../scripts/meisterschaft-buttons.ts';
   import { resultCard, type AdminMatch } from '../../scripts/meisterschaft-results.ts';
   import { bracketRound, renderBracket, type BracketMatch } from '../../scripts/meisterschaft-bracket.ts';
-  import { championshipRole } from '../../scripts/meisterschaft-session.ts';
+  import { championshipSession } from '../../scripts/meisterschaft-session.ts';
   import { navigate } from 'astro:transitions/client';
   function initializeAdmin() {
     const root = document.querySelector<HTMLElement>('[data-championship-page]');
@@ -597,9 +598,14 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
     const returnId = new URLSearchParams(location.search).get('id');
     if (returnId) page.querySelector<HTMLAnchorElement>('#admin-login-link')!.href = `/meisterschaften/anmelden/?meisterschaft=${encodeURIComponent(returnId)}`;
     async function openAdminWorkspace() {
-      const role = await championshipRole();
-      if (role !== 'admin') return;
-      page.querySelector<HTMLElement>('#admin-login')!.hidden = true;
+      const { role, emailLogin } = await championshipSession();
+      if (!role) { page.querySelector<HTMLElement>('#admin-login')!.hidden = false; return; }
+      if (role !== 'admin') { status.textContent = 'Dein Vereinskonto hat keine Verwaltungsrechte.'; return; }
+      if (emailLogin === false) {
+        page.querySelector('#invite-help')!.textContent = 'Einladungen per E-Mail sind derzeit nicht verfügbar. Vorhandene Kontakte kannst du weiterhin zu Turnieren hinzufügen.';
+        page.querySelector<HTMLElement>('#invite label')!.hidden = true;
+        page.querySelector<HTMLButtonElement>('#invite button')!.disabled = true;
+      }
       page.querySelector<HTMLElement>('#admin-workspace')!.hidden = false;
       await Promise.all([listCompetitions(), loadAccounts()]);
     }

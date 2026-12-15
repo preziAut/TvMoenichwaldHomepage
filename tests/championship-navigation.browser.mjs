@@ -62,26 +62,25 @@ try {
       sample();
     });
 
-    for (const name of ['Meine Spiele', 'Sekturniere', 'Verwaltung', 'Vereinskonto', 'Meine Spiele', 'Vereinskonto']) {
+    for (const name of ['Meine Spiele', 'Sekturniere', 'Einzel', 'Verwaltung', 'Vereinskonto', 'Meine Spiele', 'Vereinskonto']) {
       await nav.getByRole('link', { name, exact: true }).click();
       await page.waitForFunction(label => {
         const active = document.querySelector('[data-championship-access][aria-current="page"]');
         return active?.textContent.trim() === label;
       }, name);
       await page.waitForLoadState('networkidle');
-      assert.equal(await nav.locator('a:visible').count(), 4);
-      assert.equal(await nav.locator('[aria-current="page"] svg').count(), 2);
+      assert.equal(await nav.locator('a:visible').count(), 5);
+      assert.equal(await nav.locator('[aria-current="page"] svg').count(), 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       if (name === 'Meine Spiele') await page.getByText('Dir sind noch keine Begegnungen zugeordnet.').waitFor();
       if (name === 'Verwaltung') await page.locator('#admin-workspace').waitFor();
       if (name === 'Vereinskonto') {
-        const email = page.locator('#email-form');
-        await email.getByRole('textbox').fill('test@example.invalid');
-        await email.getByRole('button').click();
-        await page.getByText('Wenn deine Adresse freigeschaltet ist, erhältst du eine E-Mail.').waitFor();
+        await page.getByText('Als Admin angemeldet').waitFor();
+        assert.equal(await page.locator('#email-form, #password-form').and(page.locator(':visible')).count(), 0);
+        assert.ok(await page.locator('#logout').isVisible());
       }
     }
-    assert.equal(loginRequests, 2, 'The login form has one working submit handler after each return');
+    assert.equal(loginRequests, 0);
     await page.goBack();
     await page.waitForFunction(() => location.pathname === '/meisterschaften/meine-spiele/');
     await page.getByText('Dir sind noch keine Begegnungen zugeordnet.').waitFor();
@@ -93,7 +92,7 @@ try {
       return window.navigationSamples;
     });
     assert.ok(samples.length > 10);
-    assert.equal(Math.min(...samples.map(sample => sample.visible)), 4, 'No navigation cards disappear during a transition');
+    assert.equal(Math.min(...samples.map(sample => sample.visible)), 5, 'No navigation cards disappear during a transition');
     assert.ok(Math.max(...samples.map(sample => sample.height)) - Math.min(...samples.map(sample => sample.height)) < 1,
       'Navigation height is stable');
     assert.ok(Math.max(...samples.map(sample => sample.top)) - Math.min(...samples.map(sample => sample.top)) < 1,
@@ -104,12 +103,25 @@ try {
     await nav.getByRole('link', { name: 'Meine Spiele' }).click();
     await page.waitForFunction(() => location.pathname === '/meisterschaften/meine-spiele/');
     await page.waitForLoadState('networkidle');
-    assert.equal(await nav.locator('a:visible').count(), 3);
+    assert.equal(await nav.locator('a:visible').count(), 4);
     role = null;
     await nav.getByRole('link', { name: 'Vereinskonto' }).click();
     await page.waitForFunction(() => location.pathname === '/meisterschaften/anmelden/');
     await page.waitForLoadState('networkidle');
-    assert.equal(await nav.locator('a:visible').count(), 2, 'Expired sessions remove protected navigation links');
+    assert.equal(await nav.locator('a:visible').count(), 3, 'Expired sessions remove protected navigation links');
+    assert.equal(await page.locator('#logout').isVisible(), false);
+    for (const visit of [1, 2]) {
+      if (visit > 1) {
+        await nav.getByRole('link', { name: 'Einzel', exact: true }).click();
+        await page.locator('#championship-single[aria-current]').waitFor();
+        await nav.getByRole('link', { name: 'Vereinslogin' }).click();
+      }
+      const email = page.locator('#email-form');
+      await email.getByRole('textbox').fill('test@example.invalid');
+      await email.getByRole('button').click();
+      await page.getByText('Wenn deine Adresse freigeschaltet ist, erhältst du eine E-Mail.').waitFor();
+      assert.equal(loginRequests, visit, 'The guest login form has one working submit handler after each return');
+    }
     assert.deepEqual(errors, []);
     console.log(`${scenario.width}px / reduced motion ${scenario.reducedMotion}: stable navigation, forms, history and permissions passed.`);
     await page.close();

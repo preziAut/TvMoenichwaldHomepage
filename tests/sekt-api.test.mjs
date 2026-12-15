@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sektFixture } from './helpers/sekt-fixture.mjs';
+import { onRequest as myMatches } from '../functions/api/meine-spiele.ts';
 
 test('a shared-contact Sekt event runs five rounds, corrections, history and completion', async () => {
   const f = await sektFixture();
@@ -69,6 +70,19 @@ test('a shared-contact Sekt event runs five rounds, corrections, history and com
     }
     await post('abschliessen', { confirm: true });
     assert.equal(data.event.status, 'finished');
+    const mine = () => myMatches({ env: { DB: f.db }, request: new Request('https://club.test/api/meine-spiele?typ=sekt',
+      { headers: { Cookie: member } }) }).then(response => response.json());
+    assert.deepEqual(await mine(), []);
+    sqlite.prepare("INSERT INTO championship_player_links (user_id,player_id,approved_by) VALUES ('sekt-member',?,'sekt-admin')").run(firstHelper.player_id);
+    const [listed] = await ok('', undefined, member);
+    assert.equal(listed.entrants, 15);
+    assert.equal(listed.participating, 1);
+    assert.equal(listed.current_round, 5);
+    assert.equal((await ok('?oeffentlich=1', undefined, member))[0].participating, 0);
+    const doubles = await mine();
+    assert.equal(doubles.length, data.appearances.filter(row => row.player_id === firstHelper.player_id).length);
+    assert.equal(doubles.filter(row => row.counted).length, 5);
+    assert.ok(doubles.every(row => row.event_id === created.id && row.home.includes(' / ') && row.away.includes(' / ')));
     assert.ok(data.standings.every(row => row.games === 20 && row.rank === 1 && row.appearances === 5));
     const helperBefore = data.standings.find(row => row.player_id === firstHelper.player_id).games;
     let match = data.matches.find(match => match.id === firstHelper.match_id);
@@ -83,6 +97,7 @@ test('a shared-contact Sekt event runs five rounds, corrections, history and com
     const history = await ok(path + '/historie');
     assert.equal(history[0].reason, 'Gewertete Games korrigiert');
     await post('loeschen', { confirm: true });
+    assert.deepEqual(await mine(), []);
     assert.equal((await call(path, undefined, '')).status, 404);
     await post('wiederherstellen', { confirm: true });
     assert.equal((await call(path, undefined, '')).status, 200);

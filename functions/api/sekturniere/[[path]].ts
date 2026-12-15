@@ -21,7 +21,7 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
     const admin = actor?.role === 'admin' && url.searchParams.get('oeffentlich') !== '1';
     const [, id, action] = route;
     if (request.method === 'GET') {
-      if (!id) return reply(await listSektEvents(db, admin));
+      if (!id) return reply(await listSektEvents(db, admin, url.searchParams.get('oeffentlich') === '1' ? null : actor?.playerId));
       if (action === 'historie') {
         if (!admin) return reply({ error: 'Administratorzugang erforderlich.' }, actor ? 403 : 401);
         const history = await db.prepare(`SELECT a.id,a.action,a.round_id,a.match_id,a.previous_value,a.new_value,

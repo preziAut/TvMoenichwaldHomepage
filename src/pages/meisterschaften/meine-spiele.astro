@@ -5,6 +5,12 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
 <ChampionshipLayout title="Meine Spiele">
     <a id="my-matches-login" hidden href="/meisterschaften/anmelden/" class:list={[championshipButton.primary, 'mt-3']}>Anmelden</a>
     <p id="match-status" class="mt-4" role="status">Spiele werden geladen …</p>
+    <p id="doubles-status" role="status" class="mt-2 text-sm text-orange-800 empty:hidden"></p>
+    <div id="no-matches" hidden class="mt-4 rounded-2xl border border-stone-200 bg-white p-5">
+      <p class="mb-4 text-slate-600">Die Turnierleitung ordnet deinem Konto ein Spielerprofil zu. Sobald der Spielplan freigegeben ist, findest du hier deine Partien.</p>
+      <a class={championshipButton.secondary} href="/turniere/">Zur Turnierübersicht</a>
+    </div>
+    <div id="doubles-list" class="mt-5 grid gap-4 sm:grid-cols-2 empty:hidden"></div>
     <div id="match-list" class="mt-5 grid gap-4 sm:grid-cols-2"></div>
 </ChampionshipLayout>
 
@@ -16,6 +22,9 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
     const page = root;
     const list = page.querySelector('#match-list')!;
     const status = page.querySelector('#match-status')!;
+    const doubles = page.querySelector('#doubles-list')!;
+    const doublesStatus = page.querySelector('#doubles-status')!;
+    const empty = page.querySelector<HTMLElement>('#no-matches')!;
     const labels: Record<string, string> = { open: 'Offen', submitted: 'Wartet auf Bestätigung', disputed: 'Strittig',
       confirmed: 'Bestätigt', completed: 'Abgeschlossen' };
     type Match = { id: string; version: number; status: string; title: string; home: string | null; away: string | null;
@@ -112,12 +121,40 @@ import ChampionshipLayout from '../../layouts/ChampionshipLayout.astro';
       return card;
     }
 
+    type DoublesMatch = { title: string; event_id: string; round: number; position: number; home: string; away: string;
+      home_games: number | null; away_games: number | null; team: number; counted: number };
+    function showDoubles(match: DoublesMatch) {
+      const card = element('article', '', 'min-w-0 rounded-2xl border border-stone-200 bg-white p-5');
+      card.append(element('p', `Doppel · Runde ${match.round} · Partie ${match.position}`, 'text-xs font-semibold text-orange-800'),
+        element('h2', match.title, 'my-2 break-words text-xl font-bold'));
+      for (const [index, name] of [match.home, match.away].entries()) {
+        const row = element('div', '', 'flex items-center justify-between gap-4 border-b border-stone-100 py-2 text-sm');
+        row.append(element('span', name, match.team === index + 1 ? 'break-words font-bold' : 'break-words'),
+          element('strong', String((index ? match.away_games : match.home_games) ?? '–'), 'text-lg tabular-nums'));
+        card.append(row);
+      }
+      const link = element('a', 'Partie und Rangliste', 'mt-3 inline-flex min-h-11 items-center text-sm font-bold text-orange-800! underline');
+      link.href = '/meisterschaften/sekturnier/?id=' + encodeURIComponent(match.event_id) + '&runde=' + match.round + '#sekt-round-title';
+      card.append(element('p', match.counted ? 'Gewerteter Einsatz' : 'Aushilfe · ohne eigene Wertung', 'mt-3 text-sm text-slate-600'),
+        element('p', 'Die Turnierleitung trägt das Ergebnis ein.', 'mt-1 text-sm text-slate-600'), link);
+      return card;
+    }
     async function load() {
-      const response = await fetch('/api/meine-spiele');
+      const [response, sekt] = await Promise.all([
+        fetch('/api/meine-spiele'), fetch('/api/meine-spiele?typ=sekt').catch(() => null),
+      ]);
+      list.replaceChildren();
+      doubles.replaceChildren();
+      doublesStatus.textContent = '';
+      empty.hidden = true;
       page.querySelector<HTMLElement>('#my-matches-login')!.hidden = response.status !== 401;
       if (!response.ok) { status.textContent = response.status === 401 ? 'Melde dich an, um deine Begegnungen zu sehen.' : 'Spiele sind derzeit nicht verfügbar.'; return; }
       const matches: Match[] = await response.json();
-      status.textContent = matches.length ? '' : 'Dir sind noch keine Begegnungen zugeordnet.';
+      const pairs: DoublesMatch[] = sekt?.ok ? await sekt.json() : [];
+      if (!sekt?.ok) doublesStatus.textContent = 'Doppelpartien konnten nicht geladen werden.';
+      empty.hidden = Boolean(matches.length || pairs.length || !sekt?.ok);
+      status.textContent = empty.hidden ? '' : 'Dir sind noch keine Begegnungen zugeordnet.';
+      doubles.replaceChildren(...pairs.map(showDoubles));
       list.replaceChildren(...matches.map(show));
     }
     load().catch(() => { status.textContent = 'Spiele konnten nicht geladen werden.'; });

@@ -1,4 +1,25 @@
 ---
-import Layout from '../../layouts/Layout.astro';import{getCollection}from'astro:content';export async function getStaticPaths(){return(await getCollection('termine')).map(entry=>({params:{slug:entry.id},props:{entry}}));}const{entry}=Astro.props;const e=entry.data;const format=(s:string)=>s.slice(0,10).split('-').reverse().join('.')+(e.allDay?'':` · ${s.slice(11,16)} Uhr`);
+import { getCollection } from 'astro:content';
+import { ArrowLeft, CalendarDays, Trophy } from 'lucide-astro';
+import Layout from '../../layouts/Layout.astro';
+import { calendarDate, calendarStatus } from '../../lib/kalender';
+
+export async function getStaticPaths() {
+  return (await getCollection('termine')).map(entry => ({ params: { slug: entry.id }, props: { entry } }));
+}
+const event = Astro.props.entry.data;
+const status = calendarStatus(event);
 ---
-<Layout title={e.title}><div class="page-head"><div class="wrap"><p class="eyebrow"><a href="/veranstaltungen/">Veranstaltungen</a></p><h1 class="page-title">{e.title}</h1><p>{format(e.start)} — {format(e.end)} · Europe/Vienna</p></div></div><div class="wrap content prose"><p style="white-space:pre-line">{e.description}</p><a href="/veranstaltungen/">← Zurück zu allen Terminen</a></div></Layout>
+<Layout title={event.title}>
+  <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+    <a href="/veranstaltungen/" class="mb-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:underline"><ArrowLeft size={17} aria-hidden="true" /> Zurück zu allen Terminen</a>
+    <article class="rounded-3xl border border-stone-200 bg-white p-6 sm:p-10">
+      <p class="mb-4 text-xs font-bold tracking-[0.14em] text-orange-800 uppercase">Veranstaltungen · {status}</p>
+      <h1 class="max-w-3xl font-['Instrument_Serif',Georgia,serif] text-[clamp(2.25rem,6vw,3.75rem)] leading-[1.05] tracking-tight [overflow-wrap:anywhere]">{event.title}</h1>
+      <p class="mt-5 flex items-center gap-3 text-sm font-semibold text-slate-600"><CalendarDays size={20} class="shrink-0" aria-hidden="true" /> {calendarDate(event)} (Ortszeit)</p>
+      {status === 'Archiv' && <p class="mt-6 rounded-xl bg-[#eeefe7] p-4 text-sm">Dieser Termin ist vorbei. Angaben zur Anmeldung gelten nur für diese Veranstaltung.</p>}
+      {event.description && <p class="mt-6 max-w-prose leading-relaxed whitespace-pre-line">{event.description}</p>}
+      <a href="/turniere/" class="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-orange-700 px-5 text-sm font-bold text-white! hover:bg-orange-800 motion-safe:transition-colors"><Trophy size={18} aria-hidden="true" /> Zur Turnierübersicht</a>
+    </article>
+  </div>
+</Layout>

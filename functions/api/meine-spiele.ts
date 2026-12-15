@@ -13,6 +13,21 @@ export async function onRequest({ request, env }: { request: Request; env: { DB?
     if (!actor.playerId) return reply([]);
     // The DB intersection has two structural signatures for prepare. Use the read-only interface here.
     const db: QueryDatabase = env.DB;
+    if (new URL(request.url).searchParams.get('typ') === 'sekt') {
+      // Only a linked player's own doubles matches. Recording results stays with the organizers.
+      const { results } = await db.prepare(`SELECT e.id AS event_id,e.title,r.number AS round,m.position,
+        m.home_games,m.away_games,mine.team,mine.counted,
+        (SELECT group_concat(p.display_name, ' / ') FROM sekt_appearances a
+          JOIN championship_players p ON p.id=a.player_id WHERE a.match_id=m.id AND a.team=1) AS home,
+        (SELECT group_concat(p.display_name, ' / ') FROM sekt_appearances a
+          JOIN championship_players p ON p.id=a.player_id WHERE a.match_id=m.id AND a.team=2) AS away
+        FROM sekt_appearances mine JOIN sekt_matches m ON m.id=mine.match_id
+        JOIN sekt_rounds r ON r.id=mine.round_id JOIN sekt_events e ON e.id=r.event_id
+        WHERE mine.player_id=? AND e.published=1 AND e.deleted_at IS NULL AND e.status<>'draft'
+        ORDER BY e.status='active' DESC,e.starts_on DESC,r.number DESC,m.position LIMIT 200`)
+        .bind(actor.playerId).all();
+      return reply(results);
+    }
     const { results } = await db.prepare(`SELECT m.id,m.version,m.status,m.scheduled_at,c.title,
       a.display_name AS home,b.display_name AS away,
       r.score AS proposedScore,

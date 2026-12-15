@@ -38,7 +38,11 @@ export function publicChampionshipReader(db: QueryDatabase, actor: Actor | null 
     `deleted_at IS NULL AND status <> 'draft' AND published = 1${actor?.active ? '' : " AND visibility = 'public'"}`;
 
   return {
-    list: () => all<Championship>(`SELECT ${fields} FROM championships WHERE ${visible} ORDER BY starts_on DESC, id LIMIT 100`),
+    list: () => all<Championship>(`SELECT ${fields},
+      (SELECT COUNT(*) FROM championship_entries WHERE championship_id=c.id) AS entrants,
+      EXISTS(SELECT 1 FROM championship_entries WHERE championship_id=c.id AND player_id=?) AS participating
+      FROM championships c WHERE ${visible} ORDER BY starts_on DESC, id LIMIT 100`,
+      actor?.active ? actor.playerId ?? null : null),
     trash: () => admin ? all<Championship>(`SELECT ${fields} FROM championships WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 100`) : [],
     async detail(id: string) {
       const eligible = `championship_id IN (SELECT id FROM championships WHERE id = ? AND ${visible})`;

@@ -9,7 +9,7 @@ try {
   let sent;
   await page.route('https://club.test/**', async route => {
     const { pathname } = new URL(route.request().url());
-    if (pathname === '/api/meine-spiele') return route.fulfill({ json: [match] });
+    if (pathname === '/api/meine-spiele') return route.fulfill({ json: new URL(route.request().url()).searchParams.has('typ') ? [] : [match] });
     if (pathname === '/api/spiele/test/ergebnis') {
       sent = route.request().postDataJSON();
       Object.assign(match, { status: 'submitted', version: 1, action: null });

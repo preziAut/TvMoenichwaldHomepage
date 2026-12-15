@@ -62,6 +62,10 @@ for (const phaseTwo of ['placement', 'knockout']) test(`API runs a championship 
       version: 2, groupCount: 1, seed: draw.seed, confirm: true, publish: true, allowSubmissions: true,
     } });
     const [match] = (await ok(competitions, base)).matches;
+    const [listing] = await ok(competitions, 'meisterschaften', { cookie: one });
+    assert.equal(listing.participating, 1);
+    assert.equal(listing.entrants, 2);
+    assert.equal((await ok(competitions, 'meisterschaften'))[0].participating, 0);
     const score = [[6, 3], [6, 4]];
     assert.equal((await call(results, `spiele/${match.id}/ergebnis`, { data: { score, version: 0 } })).status, 401);
     await ok(results, `spiele/${match.id}/ergebnis`, { cookie: one, data: { score, version: 0 } });
